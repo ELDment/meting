@@ -1,95 +1,90 @@
-**原版 [metowolf/Meting](https://github.com/metowolf/Meting) 已经使用Node.js重构**
-
----
+## 简介
 
 <p align="center">
- <img src="https://user-images.githubusercontent.com/2666735/30165599-36623bea-93a6-11e7-8956-1ddf99ce0e6f.png" alt="Meting">
+  <img src="https://user-images.githubusercontent.com/2666735/30165599-36623bea-93a6-11e7-8956-1ddf99ce0e6f.png" alt="Meting">
 </p>
 
-<p align="center">
- <img alt="Author" src="https://img.shields.io/badge/Author-METO-blue.svg?style=flat-square" height="20"/>
- <img alt="Star" src="https://img.shields.io/github/stars/ELDment/Meting-MusicApi-Fixed?style=for-the-badge&logo=github" height="20">
-</p>
+> 🍰 聚合音乐 API 框架，已接入网易云音乐、QQ 音乐、酷狗音乐和酷我音乐
 
-> 🍰 强大的音乐API框架，支持网易云音乐、QQ音乐、酷狗音乐、酷我音乐
->
-> ✨ A powerful music API framework supporting NetEase Cloud Music, QQ Music, Kugou Music, and Kuwo Music
+### 主要特性
 
-## Introduction
+- **多平台支持** - 支持网易云音乐、QQ 音乐、酷狗音乐和酷我音乐四大主流音乐平台。
+- **单文件集成** - 引入一个 PHP 文件即可使用，无需安装第三方软件包。
+- **统一格式** - 不同平台的歌曲可转换为同一组字段。
 
-A powerful music API framework to accelerate your development🎡
- + **Elegant** - Easy to use, a standardized format for all music platforms.
- + **Lightweight** - A single-file library that's less than 40KB.
- + **Powerful** - Support various music platforms, including Tencent, Netease, KuGou, Kuwo.
- + **Free** - Under MIT license.
+## 运行要求
 
-## Requirement
-PHP 5.4+ and BCMath, Curl, OpenSSL extension installed.
+- PHP 5.4 或更高版本。
+- 启用网络请求扩展（`curl`）和加密扩展（`openssl`）。
+- 读取酷我专辑的格式化曲目列表时，还需启用文档解析扩展（`dom`）。
 
-## Installation
-Copy the PHP file to your project folder.
+## 快速开始
 
-Then you can import the class into your application:
+### 基本用法
+
+在网易云音乐搜索 Adele 的《Hello》，取第一页的十条结果。
 
 ```php
+<?php
 use Metowolf\Meting;
 
+require __DIR__ . '/src/Meting.php';
+
 $api = new Meting('netease');
+$result = $api->format(true)->search('Hello Adele', ['page' => 1, 'limit' => 10]);
 
-$data = $api->format(true)->search('把回忆拼好给你');
+if ($api->error) {
+    echo '搜索请求失败：', $api->status, PHP_EOL;
+    return;
+}
+
+foreach (json_decode($result, true) as $song) {
+    echo $song['name'], ' / ', implode('、', $song['artist']), PHP_EOL;
+}
 ```
 
-> **Note:** Meting requires [BCMath](http://php.net/manual/en/book.bc.php), [cURL](http://php.net/manual/en/book.curl.php) and [OpenSSL](http://php.net/manual/en/book.openssl.php) extension in order to work.
+## 接口说明
 
+### 创建客户端
 
-## Quick Start
-```php
-// require 'vendor/autoload.php';
-require 'Meting.php';
+`new Meting($server)` 接受平台标识字符串，默认使用网易云音乐（`netease`）。可用 `Meting::getSupportedPlatforms()` 获取标识列表，或用 `Meting::isSupported($server)` 检查某个标识。
 
-use Metowolf\Meting;
+### 支持的平台
 
-// Initialize to netease API
-$api = new Meting('netease');
+勾选表示本客户端已实现相应方法。能否取得具体曲目的播放地址取决于平台响应及账号权限。
 
-// Use custom cookie (option)
-// $api->cookie('');
+| 平台 | 标识 | 搜索 | 单曲 | 专辑 | 歌手 | 歌单 | 播放地址 | 歌词 | 封面 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 网易云音乐 | `netease` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| QQ 音乐 | `tencent` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 酷狗音乐 | `kugou` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 酷我音乐 | `kuwo` | ✅ | ✅ | ✅ | 受限 | 受限 | ✅ | ✅ | ✅ |
 
-// Get data
-$data = $api->format(true)->search('把回忆拼好给你', [
-    'page' => 1,
-    'limit' => 50
-]);
+酷我可能拒绝默认客户端的歌手和歌单请求。此时 `format(true)` 会返回空列表，可查看 `$api->raw` 确认平台返回的原因。
 
-echo $data;
-// [{"id":35847388,"name":"Hello","artist":["Adele"],"album":"Hello","pic_id":"1407374890649284","url_id":35847388,"lyric_id":35847388,"source":"netease"},{"id":33211676,"name":"Hello","artist":["OMFG"],"album":"Hello",...
+### 数据格式
 
-// Parse mp3 link
-$data = $api->format(true)->url(35847388);
+启用 `format(true)` 后，歌曲查询返回 JSON 字符串。下面是一条曲目记录的示例。歌手字段始终是数组，各类标识可能是数字或字符串，传给客户端时可直接使用原值。
 
-echo $data;
-// {"url":"http:\/\/...","size":4729252,"br":128}
+```json
+{
+  "id": 35847388,
+  "name": "Hello",
+  "artist": ["Adele"],
+  "album": "Hello",
+  "pic_id": "1407374890649284",
+  "url_id": 35847388,
+  "lyric_id": 35847388,
+  "source": "netease"
+}
 ```
 
-## More usage
- - [docs](https://github.com/metowolf/Meting/wiki)
- - [special for netease](https://github.com/metowolf/Meting/wiki/special-for-netease)
+## 使用须知
 
-## Join the Discussion
- - [discussions](https://github.com/ELDment/Meting-New/discussions)
+- 请遵守音乐平台的服务条款和适用的著作权规定。
+- 平台可能调整接口，部分功能也会因地区和账号权限而异。
+- 连续请求受到限制时，请降低访问频率。
 
-## Related Projects
- - [metowolf/Meting](https://github.com/metowolf/Meting)
- - [ELDment/NET-MusicAPI](https://github.com/ELDment/NET-MusicAPI)
+## 相关项目
 
-## Keywords
-```
-网易云音乐[搜索|直链|歌词|封面|详情|专辑|歌单|歌手]API
-QQ音乐[搜索|直链|歌词|封面|详情|专辑|歌单|歌手]API
-酷狗音乐[搜索|直链|歌词|封面|详情|专辑|歌单|歌手]API
-酷我音乐[搜索|直链|歌词|封面|详情|专辑|歌单|歌手]API
-Netease [Search|URL|Stream|Lyrics|Cover|Details|Album|Playlist|Artist] API
-QQ Music [Search|URL|Stream|Lyrics|Cover|Details|Album|Playlist|Artist] API
-KuGou [Search|URL|Stream|Lyrics|Cover|Details|Album|Playlist|Artist] API
-Kuwo [Search|URL|Stream|Lyrics|Cover|Details|Album|Playlist|Artist] API
-```
+- [metowolf/Meting](https://github.com/metowolf/Meting)
